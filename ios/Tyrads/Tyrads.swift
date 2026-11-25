@@ -5,6 +5,10 @@ import AdSupport
 import WebKit
 import Combine
 
+@objc public enum TyradsFlavors: Int {
+  case production = 0
+  case staging = 1
+}
 
 /// The TyradsSdk class provides methods for configuring the SDK and displaying offers.
 public class Tyrads : NSObject {
@@ -18,7 +22,10 @@ public class Tyrads : NSObject {
   internal var placementId: String?
   internal var publisherUserID: String = ""
   internal var mainColor: String?
-  private var token: String = ""
+  internal var headerColor: String?
+  internal var premiumColor: String?
+  internal var token: String = ""
+  internal var flavor: TyradsFlavors = .production
   internal var currentLanguage: String = "en" {
     didSet {
       if oldValue != currentLanguage {
@@ -29,9 +36,10 @@ public class Tyrads : NSObject {
   
   public let languagePublisher = PassthroughSubject<String, Never>()
   internal var newUser: Bool = false
+  internal var isBlocked: Bool = false
   private var loginData: AcmoInitModel?
   var initializationWait = DispatchSemaphore(value: 0)
-  private var initializationContinuation: CheckedContinuation<Void, Never>?
+  internal var initializationContinuation: CheckedContinuation<Void, Never>?
   private var debugMode: Bool = false
   
   private var _isSecure: Bool = false
@@ -63,7 +71,7 @@ public class Tyrads : NSObject {
   /// - Parameters:
   ///   - apiKey: The API key provided by Tyrads.
   ///   - secretKey: The secret key provided by Tyrads.
-  @objc public func configure( apiKey: String, secretKey: String, encKey: String? = nil, engagementId: String? = nil, placementId: String? = nil, debugMode: Bool = false) async -> String {
+  @objc public func configure( apiKey: String, secretKey: String, encKey: String? = nil, engagementId: String? = nil, placementId: String? = nil, debugMode: Bool = false, flavors: TyradsFlavors = .production) async -> String {
     self.apiKey = apiKey
     self.apiSecret = secretKey
     self.encKey = encKey
@@ -71,6 +79,7 @@ public class Tyrads : NSObject {
     self.placementId = placementId
     self._isSecure = (encKey != nil)
     self.debugMode = debugMode
+    self.flavor = flavors
     
     let savedLocale = UserDefaults.standard.string(forKey: "locale")
     let deviceLocale = Locale.current.languageCode ?? "en"
@@ -156,7 +165,7 @@ public class Tyrads : NSObject {
     }
     
     self.log("Initializing with data: \(fd)")
-    guard let url = URL(string: AcmoConfig.BASE_URL + "initialize") else {
+    guard let url = URL(string: (flavor == .staging ? AcmoConfig.STAGING_BASE_URL : AcmoConfig.BASE_URL) + "initialize") else {
       self.log("Failed to create URL")
       throw NSError(domain: "TyradsSdk", code: 1, userInfo: [NSLocalizedDescriptionKey: "Invalid URL"])
     }
@@ -178,11 +187,39 @@ public class Tyrads : NSObject {
       throw error
     }
     let hasAccepted = UserDefaults.standard.bool(forKey: "\(AcmoKeyNames.PRIVACY_ACCEPTED_FOR_USER_ID)\(Tyrads.instance.publisherUserID)")
-    let (data, _) = try await URLSession.shared.data(for: request)
-    
+    let (data, response) = try await URLSession.shared.data(for: request)
+    let httpResponse = response as? HTTPURLResponse
+    let statusCode = httpResponse?.statusCode ?? 0
+
     let responseString = String(data: data, encoding: .utf8)
     self.log("Received response: \(responseString ?? "nil")")
-    
+
+    // Check for blocked status (403 or specific error codes in body)
+    let responseJSON = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    let isBlockedResponse = statusCode == 403 ||
+      (responseJSON?["errorCode"] as? String) == "ES1014" ||
+      (responseJSON?["data"] as? [String: Any])?["accessStatus"] as? String == "blocked"
+
+    if isBlockedResponse {
+      if let handled = try? BlockedUserHandler.handle(responseJSON: responseJSON, userId: userId, instance: self), handled {
+        let headers = ApiHeaders(
+          xApiKey: self.apiKey,
+          xApiSecret: self.apiSecret,
+          xUserId: self.publisherUserID,
+          xSdkPlatform: AcmoConfig.SDK_PLATFORM,
+          xSdkVersion: AcmoConfig.SDK_VERSION,
+          userAgent: UIDevice.current.systemName + "/" + UIDevice.current.systemVersion,
+          languageCode: self.currentLanguage,
+          premiumColor: self.premiumColor ?? "",
+          headerColor: self.headerColor ?? "",
+          mainColor: self.mainColor ?? "",
+          privacyAccepted: hasAccepted
+        )
+        return headers
+      }
+      throw NSError(domain: "TyradsSdk", code: 403, userInfo: [NSLocalizedDescriptionKey: "User is blocked"])
+    }
+
     let acmoInitModel: AcmoInitModel
     do {
       acmoInitModel = try JSONDecoder().decode(AcmoInitModel.self, from: data)
@@ -226,7 +263,7 @@ public class Tyrads : NSObject {
     
     var components = URLComponents()
     components.scheme = "https"
-    components.host = "v4.sdk.tyrads.com"
+    components.host = flavor == .staging ? AcmoConfig.STAGING_WEB_URL : AcmoConfig.WEB_URL
     components.queryItems = [
       URLQueryItem(name: "token", value: self.token),
       URLQueryItem(name: "to", value: campaignID != nil ? "\(normalizedRoute ?? "")/\(campaignID!)" : normalizedRoute),
@@ -274,7 +311,7 @@ public class Tyrads : NSObject {
         let hasAccepted = Tyrads.instance.isPrivacyAccepted()
         
         if launchMode == 1 || launchMode == 2 {
-          if !hasAccepted {
+          if !hasAccepted && !Tyrads.instance.isBlocked {
             let privacyController = AcmoPrivacyPolicyController(onAccept: {
               showWebView()
             })
