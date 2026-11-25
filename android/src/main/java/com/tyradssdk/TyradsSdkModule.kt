@@ -156,7 +156,7 @@ class TyradsSdkModule(reactContext: ReactApplicationContext) :
   }
 
   @ReactMethod
-  fun init(apiKey: String, apiSecret: String, encKey: String?, engagementId: String?, placementId: String?, config: ReadableMap?, promise: Promise) {
+  fun init(apiKey: String, apiSecret: String, encKey: String?, engagementId: String?, placementId: String?, config: ReadableMap?, environment: String?, promise: Promise) {
     Tyrads.getInstance().tyradScope.launch {
       try {
         val configData = if (config != null) {
@@ -194,7 +194,24 @@ class TyradsSdkModule(reactContext: ReactApplicationContext) :
           promise.resolve(null)
         }
       } catch (e: Exception) {
-        promise.reject("LOGIN_ERROR", e.message)
+        // Check if the exception is due to a blocked user (403)
+        val message = e.message ?: ""
+        val isBlockedError = message.contains("403") ||
+            message.contains("ES1014") ||
+            message.contains("blocked")
+        if (isBlockedError) {
+          Log.i("TyradsSDK", "loginUser: blocked user detected, allowing entry")
+          val result = mapOf(
+            "xUserId" to userId,
+            "languageCode" to Tyrads.getInstance().currentLanguageCode.value,
+            "premiumColor" to (Tyrads.getInstance().premiumColor ?: ""),
+            "headerColor" to (Tyrads.getInstance().headerColor ?: ""),
+            "mainColor" to (Tyrads.getInstance().mainColor ?: "")
+          )
+          promise.resolve(gson.toJson(result))
+        } else {
+          promise.reject("LOGIN_ERROR", e.message)
+        }
       }
     }
   }
