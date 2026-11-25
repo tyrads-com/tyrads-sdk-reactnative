@@ -1,13 +1,20 @@
-import { NativeEventEmitter, NativeModules, Platform } from "react-native";
-import { AcmoConfig } from "../../acmo_config";
-import type { TyradsConfig, TyradsMediaSourceInfo, TyradsUserInfo } from "./types/external_types";
-import NetworkCommon from "./network/network-common";
-import { FcmManager } from "../modules/push-notifications/fcm-manager";
-import { ApnsManager } from "../modules/push-notifications/apns-manager";
-import { saveData } from "./storage/storage";
-import { changeProviderLanguage, updateProviderLanguage } from "../modules/localization/localization_context";
+import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
+import { AcmoConfig } from '../../acmo_config';
+import type {
+  TyradsConfig,
+  TyradsMediaSourceInfo,
+  TyradsUserInfo,
+} from './types/external_types';
+import NetworkCommon from './network/network-common';
+import { FcmManager } from '../modules/push-notifications/fcm-manager';
+import { ApnsManager } from '../modules/push-notifications/apns-manager';
+import { saveData } from './storage/storage';
+import {
+  changeProviderLanguage,
+  updateProviderLanguage,
+} from '../modules/localization/localization_context';
 import Localization from './services/localization_service';
-import InAppNotificationController from "../modules/inapp-notifications/controller";
+import InAppNotificationController from '../modules/inapp-notifications/controller';
 
 const LINKING_ERROR =
   `The package 'tyrads-sdk' doesn't seem to be linked. Make sure: \n\n` +
@@ -18,13 +25,13 @@ const LINKING_ERROR =
 const TyradsSdk = NativeModules.TyradsSdk
   ? NativeModules.TyradsSdk
   : new Proxy(
-    {},
-    {
-      get() {
-        throw new Error(LINKING_ERROR);
-      },
-    }
-  );
+      {},
+      {
+        get() {
+          throw new Error(LINKING_ERROR);
+        },
+      }
+    );
 
 export interface PushNotificationEvent {
   type: 'received' | 'clicked' | 'dismissed';
@@ -33,6 +40,11 @@ export interface PushNotificationEvent {
 }
 
 export type PushNotificationCallback = (event: PushNotificationEvent) => void;
+
+export enum TyradsFlavors {
+  production = 'production',
+  staging = 'staging',
+}
 
 export class TyradsSdkCore {
   private static instance: TyradsSdkCore;
@@ -49,16 +61,17 @@ export class TyradsSdkCore {
     }
     return TyradsSdkCore.instance;
   }
-  public userId: string = "";
-  public apiKey: string = "";
-  public apiSecret: string = "";
-  public encKey?: string = "";
-  public engagementId?: string = "";
-  public placementId?: string = "";
+  public userId: string = '';
+  public apiKey: string = '';
+  public apiSecret: string = '';
+  public encKey?: string = '';
+  public engagementId?: string = '';
+  public placementId?: string = '';
 
   public premiumColor?: string;
   public mainColor?: string;
-  public currentLanguage: string = "en";
+  public currentLanguage: string = 'en';
+  public flavor: TyradsFlavors = TyradsFlavors.production;
 
   public async init(
     apiKey: string,
@@ -69,12 +82,29 @@ export class TyradsSdkCore {
     mediaSourceInfo?: TyradsMediaSourceInfo,
     userInfo?: TyradsUserInfo,
     config?: TyradsConfig,
+    flavor: TyradsFlavors = TyradsFlavors.production
   ) {
+    this.flavor = flavor;
     var data;
     if (Platform.OS === 'ios') {
-      data = await TyradsSdk.init(apiKey, apiSecret, encKey, engagementId, placementId);
+      data = await TyradsSdk.init(
+        apiKey,
+        apiSecret,
+        encKey,
+        engagementId,
+        placementId,
+        flavor
+      );
     } else {
-      data = await TyradsSdk.init(apiKey, apiSecret, encKey, engagementId, placementId, config);
+      data = await TyradsSdk.init(
+        apiKey,
+        apiSecret,
+        encKey,
+        engagementId,
+        placementId,
+        config,
+        flavor
+      );
     }
 
     this.setSDKVersion();
@@ -92,13 +122,14 @@ export class TyradsSdkCore {
     this.placementId = placementId;
 
     try {
-      const parsed = typeof data === "string" ? JSON.parse(data) : data;
+      const parsed = typeof data === 'string' ? JSON.parse(data) : data;
       if (parsed?.languageCode) {
         this.currentLanguage = parsed.languageCode;
       }
-    } catch { }
+    } catch {}
 
     await Localization.getInstance().init(this.currentLanguage);
+    NetworkCommon.getInstance().reset();
     await NetworkCommon.getInstance().init();
 
     if (Platform.OS === 'android') {
@@ -125,13 +156,13 @@ export class TyradsSdkCore {
   public async loginUser(userId: string) {
     try {
       const data = await TyradsSdk.loginUser(userId);
-      if (typeof data === "object") {
+      if (typeof data === 'object') {
         await saveData('xUserId', data.xUserId);
         this.userId = data.xUserId;
         this.currentLanguage = data.currentLanguage;
         this.premiumColor = data.premiumColor;
         this.mainColor = data.mainColor;
-      } else if (typeof data === "string") {
+      } else if (typeof data === 'string') {
         await saveData('xUserId', JSON.parse(data).xUserId);
         this.userId = JSON.parse(data).xUserId;
         this.currentLanguage = JSON.parse(data).languageCode;
@@ -145,7 +176,9 @@ export class TyradsSdkCore {
         ApnsManager.getInstance().setLoggedIn(true);
       }
 
-      InAppNotificationController.getInstance().init().catch(err => console.error("In-app notification init error:", err));
+      InAppNotificationController.getInstance()
+        .init()
+        .catch((err) => console.error('In-app notification init error:', err));
 
       return data;
     } catch (err) {
@@ -181,7 +214,7 @@ export class TyradsSdkCore {
     try {
       await TyradsSdk.preloadOffers(route || null);
     } catch (err) {
-      console.error("Error preloading offers:", err);
+      console.error('Error preloading offers:', err);
     }
   }
 
@@ -198,12 +231,11 @@ export class TyradsSdkCore {
     TyradsSdk.setUserInfo(userInfo);
   }
 
-
   public async isPrivacyAccepted() {
     try {
       return await TyradsSdk.isPrivacyAccepted();
     } catch (err) {
-      console.error("Error checking privacy acceptance:", err);
+      console.error('Error checking privacy acceptance:', err);
       return false;
     }
   }
@@ -213,7 +245,7 @@ export class TyradsSdkCore {
       const result = await TyradsSdk.checkOnboardingProcess();
       return result === true;
     } catch (err) {
-      console.error("Error showing privacy flow:", err);
+      console.error('Error showing privacy flow:', err);
       return false;
     }
   }
@@ -223,7 +255,7 @@ export class TyradsSdkCore {
       const granted = await TyradsSdk.pushRequestPermission();
       return granted === true;
     } catch (err) {
-      console.error("Error requesting push permission:", err);
+      console.error('Error requesting push permission:', err);
       return false;
     }
   }
@@ -233,7 +265,7 @@ export class TyradsSdkCore {
       const token = await TyradsSdk.pushGetApnsToken();
       return token || null;
     } catch (err) {
-      console.error("Error getting APNs token:", err);
+      console.error('Error getting APNs token:', err);
       return null;
     }
   }
