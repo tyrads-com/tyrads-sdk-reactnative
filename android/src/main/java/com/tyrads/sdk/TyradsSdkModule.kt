@@ -1,4 +1,4 @@
-package com.tyradssdk
+package com.tyrads.sdk
 
 import android.util.Log
 import android.content.Intent
