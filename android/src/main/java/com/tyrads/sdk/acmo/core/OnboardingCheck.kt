@@ -26,6 +26,8 @@ object AcmoOnboardingGate {
     fun proceed(context: Context) {
         val tyrads = Tyrads.getInstance()
         if (tyrads.config.skipInitialPages){
+            continuation?.invoke(true)
+            continuation = null
             return
         }
 

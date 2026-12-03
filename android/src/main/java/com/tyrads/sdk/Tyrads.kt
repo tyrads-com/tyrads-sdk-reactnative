@@ -159,7 +159,21 @@ class Tyrads private constructor() {
         debugMode: Boolean = false
     ) = withContext(Dispatchers.Default) {
         if (isInitialized()) {
-            log("Tyrads SDK already initialized", Log.INFO)
+            this@Tyrads.apiKey = apiKey.takeIf { it.isNotBlank() } ?: this@Tyrads.apiKey
+            this@Tyrads.apiSecret = apiSecret.takeIf { it.isNotBlank() } ?: this@Tyrads.apiSecret
+            this@Tyrads.encKey = encKey
+            this@Tyrads.engagementId = engagementId
+            this@Tyrads.placementId = placementId
+            setTyradsConfig(config)
+            this@Tyrads.flavor = flavors
+            this@Tyrads.debugMode = debugMode
+            _isSecure = !encKey.isNullOrBlank()
+            preferences.edit {
+                putString(AcmoKeyNames.API_KEY, this@Tyrads.apiKey)
+                putString(AcmoKeyNames.API_SECRET, this@Tyrads.apiSecret)
+            }
+            NetworkCommons()
+            log("Tyrads SDK re-initialized with config: $config", Log.INFO)
             return@withContext
         }
         this@Tyrads.context = context.applicationContext

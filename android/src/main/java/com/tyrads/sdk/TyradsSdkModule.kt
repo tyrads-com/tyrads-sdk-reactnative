@@ -160,12 +160,27 @@ class TyradsSdkModule(reactContext: ReactApplicationContext) :
     Tyrads.getInstance().tyradScope.launch {
       try {
         val configData = if (config != null) {
-                val jsonString = gson.toJson(config.toHashMap())
-                gson.fromJson(jsonString, TyradsConfig::class.java)
-            } else {
-                TyradsConfig() 
-            } 
-        Tyrads.getInstance().init(reactApplicationContext, apiKey, apiSecret, encKey, engagementId, placementId, configData)
+          val skipPages = if (config.hasKey("skipInitialPages")) config.getBoolean("skipInitialPages") else false
+          TyradsConfig(skipInitialPages = skipPages)
+        } else {
+          TyradsConfig() 
+        } 
+        val flavor = if (environment?.equals("staging", ignoreCase = true) == true) {
+          TyradsFlavors.STAGING
+        } else {
+          TyradsFlavors.PRODUCTION
+        }
+        Tyrads.getInstance().init(
+          context = reactApplicationContext,
+          apiKey = apiKey,
+          apiSecret = apiSecret,
+          encKey = encKey,
+          engagementId = engagementId,
+          placementId = placementId,
+          config = configData,
+          flavors = flavor,
+          debugMode = true
+        )
 
         val lang = Tyrads.getInstance().currentLanguageCode.value
 
