@@ -96,11 +96,13 @@ export default function App() {
     const configPrefix =
       currentConfig === 'tyrreward'
         ? 'TYRREWARD'
-        : `BELANDA${currentConfig === 'belanda1' ? '1' : currentConfig === 'belanda2' ? '2' : '3'}_TYRADS`;
+        : `BELANDA${currentConfig === 'belanda1' ? '1' : currentConfig === 'belanda2' ? '2' : '3'}`;
+    const envPrefix =
+      selectedEnvironment === TyradsFlavors.staging ? 'STAG' : 'PROD';
 
-    const keyName = `${platformPrefix}${configPrefix}_SDK_KEY`;
-    const secretName = `${platformPrefix}${configPrefix}_SDK_SECRET`;
-    const encName = `${platformPrefix}${configPrefix}_SDK_ENC_KEY`;
+    const keyName = `${platformPrefix}${configPrefix}_${envPrefix}_SDK_KEY`;
+    const secretName = `${platformPrefix}${configPrefix}_${envPrefix}_SDK_SECRET`;
+    const encName = `${platformPrefix}${configPrefix}_${envPrefix}_SDK_ENC_KEY`;
     console.log('Key Name', keyName);
 
     return {
@@ -133,7 +135,9 @@ export default function App() {
             placementId,
             undefined,
             { age, gender },
-            undefined,
+            {
+              skipInitialPages: !showInitialPages,
+            } as TyradsConfig,
             selectedEnvironment
           );
           await Tyrads.loginUser(storedUserId);
