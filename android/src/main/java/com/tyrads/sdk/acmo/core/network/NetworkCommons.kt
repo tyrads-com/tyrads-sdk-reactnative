@@ -27,6 +27,10 @@ import com.tyrads.sdk.acmo.modules.input_models.CurrencySales
 class NetworkCommons {
     private var isDialogOpen = false
 
+    companion object {
+        private var interceptorsConfigured = false
+    }
+
     init {
         FuelManager.instance.baseHeaders = mapOf(
             "Content-Type" to "application/json"
@@ -39,45 +43,49 @@ class NetworkCommons {
         FuelManager.instance.timeoutInMillisecond = 300000 // 5 minutes
         FuelManager.instance.timeoutReadInMillisecond = 300000 // 5 minutes
 
-        Tyrads.getInstance().log("NetworkCommons initialized with base URL: ${AcmoConfig.BASE_URL}")
+        Tyrads.getInstance().log("NetworkCommons initialized with base URL: ${FuelManager.instance.basePath}")
 
-        FuelManager.instance.addRequestInterceptor { next: (Request) -> Request ->
-            { request: Request ->
-                runBlocking {
-                    request.header("Content-Type", "application/json")
-                    val sharedPreferences = Tyrads.getInstance().preferences
+        if (!interceptorsConfigured) {
+            interceptorsConfigured = true
 
-                    if (!request.url.path.endsWith(AcmoEndpointNames.INITIALIZE)) {
-                        request.headers["X-User-ID"] =
-                            sharedPreferences.getString(AcmoKeyNames.USER_ID, null) ?: ""
+            FuelManager.instance.addRequestInterceptor { next: (Request) -> Request ->
+                { request: Request ->
+                    runBlocking {
+                        request.header("Content-Type", "application/json")
+                        val sharedPreferences = Tyrads.getInstance().preferences
+
+                        if (!request.url.path.endsWith(AcmoEndpointNames.INITIALIZE)) {
+                            request.headers["X-User-ID"] =
+                                sharedPreferences.getString(AcmoKeyNames.USER_ID, null) ?: ""
+                        }
+                        request.headers["X-API-Key"] =
+                            sharedPreferences.getString(AcmoKeyNames.API_KEY, null) ?: ""
+                        request.headers["X-API-Secret"] =
+                            sharedPreferences.getString(AcmoKeyNames.API_SECRET, null) ?: ""
+                        request.headers["X-SDK-Platform"] = AcmoConfig.SDK_PLATFORM
+                        request.headers["X-SDK-Version"] = AcmoConfig.SDK_VERSION
+                        request.headers["X-Secure-Mode"] = if(Tyrads.getInstance().isSecure) "BASIC" else "PLAIN"
+                        request.headers["X-Play-Integrity"] =
+                            sharedPreferences.getString(AcmoKeyNames.PLAY_INTEGRITY_TOKEN, "") ?: ""
+                        Tyrads.getInstance().log("Request headers set: ${request}")
                     }
-                    request.headers["X-API-Key"] =
-                        sharedPreferences.getString(AcmoKeyNames.API_KEY, null) ?: ""
-                    request.headers["X-API-Secret"] =
-                        sharedPreferences.getString(AcmoKeyNames.API_SECRET, null) ?: ""
-                    request.headers["X-SDK-Platform"] = AcmoConfig.SDK_PLATFORM
-                    request.headers["X-SDK-Version"] = AcmoConfig.SDK_VERSION
-                    request.headers["X-Secure-Mode"] = if(Tyrads.getInstance().isSecure) "BASIC" else "PLAIN"
-                    request.headers["X-Play-Integrity"] =
-                        sharedPreferences.getString(AcmoKeyNames.PLAY_INTEGRITY_TOKEN, "") ?: ""
-                    Tyrads.getInstance().log("Request headers set: ${request}")
+                    next(request)
                 }
-                next(request)
             }
-        }
 
-        FuelManager.instance.addResponseInterceptor { next: (Request, Response) -> Response ->
-            { request: Request, response: Response ->
-                try {
-                    Tyrads.getInstance().log("Response: ${response}")
-                    when (response.statusCode) {
-                        in 200..299 -> next(request, response)
-                        403 -> next(request, response)
-                        else -> throw FuelError.wrap(Exception("Network error: ${response.statusCode}"))
+            FuelManager.instance.addResponseInterceptor { next: (Request, Response) -> Response ->
+                { request: Request, response: Response ->
+                    try {
+                        Tyrads.getInstance().log("Response: ${response}")
+                        when (response.statusCode) {
+                            in 200..299 -> next(request, response)
+                            403 -> next(request, response)
+                            else -> throw FuelError.wrap(Exception("Network error: ${response.statusCode}"))
+                        }
+                    } catch (e: Exception) {
+                        Tyrads.getInstance().log("Network error: ${e.message}", Log.ERROR)
+                        throw e
                     }
-                } catch (e: Exception) {
-                    Tyrads.getInstance().log("Network error: ${e.message}", Log.ERROR)
-                    throw e
                 }
             }
         }
