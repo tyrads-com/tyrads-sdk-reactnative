@@ -11,6 +11,9 @@ buildscript {
     classpath "com.android.tools.build:gradle:7.2.1"
     // noinspection DifferentKotlinGradleVersion
     classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+    try {
+      classpath "org.jetbrains.kotlin:compose-compiler-gradle-plugin:$kotlin_version"
+    } catch (Exception ignored) {}
   }
 }
 
@@ -25,6 +28,9 @@ def isNewArchitectureEnabled() {
 
 apply plugin: "com.android.library"
 apply plugin: "kotlin-android"
+try {
+  apply plugin: "org.jetbrains.kotlin.plugin.compose"
+} catch (Exception ignored) {}
 
 if (isNewArchitectureEnabled()) {
   apply plugin: "com.facebook.react"
@@ -49,7 +55,7 @@ def supportsNamespace() {
 
 android {
   if (supportsNamespace()) {
-    namespace "com.tyradssdk"
+    namespace "com.tyrads.sdk"
 
     sourceSets {
       main {
@@ -63,12 +69,13 @@ android {
   defaultConfig {
     minSdkVersion getExtOrIntegerDefault("minSdkVersion")
     targetSdkVersion getExtOrIntegerDefault("targetSdkVersion")
-
+    consumerProguardFiles "consumer-rules.pro"
   }
 
   buildTypes {
     release {
       minifyEnabled false
+      proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
     }
   }
 
@@ -77,17 +84,23 @@ android {
   }
 
   compileOptions {
-    sourceCompatibility JavaVersion.VERSION_1_8
-    targetCompatibility JavaVersion.VERSION_1_8
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
   }
 
-  // buildFeatures {
-  //     compose true
-  // }
+  kotlinOptions {
+    jvmTarget = "17"
+  }
 
-  // composeOptions {
-  //     kotlinCompilerExtensionVersion '1.5.10'
-  // }
+  buildFeatures {
+    compose true
+  }
+
+  if (!project.plugins.hasPlugin("org.jetbrains.kotlin.plugin.compose")) {
+    composeOptions {
+      kotlinCompilerExtensionVersion "1.5.10"
+    }
+  }
 }
 
 repositories {
@@ -103,15 +116,60 @@ dependencies {
   //noinspection GradleDynamicVersion
   implementation "org.jetbrains.kotlin:kotlin-stdlib:$kotlin_version"
 
-  // implementation "androidx.activity:activity-compose:1.7.0"
-  // implementation "androidx.compose.ui:ui:1.5.0"
-  // implementation "androidx.compose.material:material:1.5.10"
-  // implementation "androidx.compose.ui:ui-tooling-preview:1.5.10"
-  // implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.6.1"
-
   implementation "com.facebook.react:react-native:+"
-  implementation 'com.google.code.gson:gson:+'
+  implementation "com.google.code.gson:gson:2.10.1"
 
-  implementation 'com.github.tyrads-com:tyrads-sdk-android:9abcc6b935'
+  // Core AndroidX
+  implementation "androidx.core:core-ktx:1.12.0"
+  implementation "androidx.appcompat:appcompat:1.7.0"
+  implementation "com.google.android.material:material:1.12.0"
+  implementation "androidx.preference:preference-ktx:1.2.1"
+
+  // Lifecycle & Activity
+  implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.8.0"
+  implementation "androidx.activity:activity:1.9.0"
+  implementation "androidx.activity:activity-compose:1.9.0"
+
+  // Compose BOM
+  implementation platform("androidx.compose:compose-bom:2025.09.01")
+  implementation "androidx.compose.ui:ui"
+  implementation "androidx.compose.ui:ui-graphics"
+  implementation "androidx.compose.ui:ui-tooling-preview"
+  implementation "androidx.compose.material3:material3"
+  implementation "androidx.compose.material:material-icons-extended"
+  implementation "androidx.navigation:navigation-compose:2.7.7"
+  implementation "androidx.compose.ui:ui-text-google-fonts"
+  implementation "androidx.compose.animation:animation"
+
+  // ViewModel + Runtime for Compose
+  implementation "androidx.lifecycle:lifecycle-viewmodel-compose:2.8.0"
+  implementation "androidx.lifecycle:lifecycle-runtime-compose:2.8.0"
+
+  // Coil (image loading)
+  implementation "io.coil-kt:coil-compose:2.6.0"
+
+  // Networking
+  implementation "com.github.kittinunf.fuel:fuel:2.3.1"
+  implementation "com.github.kittinunf.fuel:fuel-coroutines:2.3.1"
+  implementation "com.github.kittinunf.fuel:fuel-gson:2.3.1"
+
+  // Google Play Services
+  implementation "com.google.android.gms:play-services-home:16.0.0"
+  implementation "com.google.android.gms:play-services-ads-identifier:18.0.1"
+  implementation "com.google.android.gms:play-services-appset:16.1.0"
+
+  // Root detection
+  implementation "com.scottyab:rootbeer-lib:0.1.1"
+
+  // Play Integrity
+  implementation "com.google.android.play:integrity:1.3.0"
+
+  // Coroutines
+  implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.0"
+  implementation "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0"
+
+  // Firebase BOM
+  implementation platform("com.google.firebase:firebase-bom:32.7.0")
+  implementation "com.google.firebase:firebase-messaging-ktx"
+  implementation "com.google.firebase:firebase-analytics-ktx"
 }
-

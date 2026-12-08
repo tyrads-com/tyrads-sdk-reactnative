@@ -10,11 +10,14 @@ import UIKit
 
 struct AcmoConfig {
     static let API_VERSION = "4.0"
-    static let BUILD_VERSION = "0"
+    static let BUILD_VERSION = "1"
     static let ACMO_VERSION = "4"
     static var SDK_VERSION = "3.2.1-\(BUILD_VERSION)"
     static let SDK_PLATFORM = "React Native"
     static let BASE_URL = "https://api.tyrads.com/v\(API_VERSION)/"
+    static let STAGING_BASE_URL = "https://api.stage.tyrads.com/v\(API_VERSION)/"
+    static let WEB_URL = "v4.sdk.tyrads.com"
+    static let STAGING_WEB_URL = "staging.tyr-sdk-webapp-monorepo-v4.pages.dev"
     static let TAG = "TyrAds SDK"
 
     static let PRIMARY_COLOR = UIColor(red: 0/255, green: 36/255, blue: 51/255, alpha: 1)

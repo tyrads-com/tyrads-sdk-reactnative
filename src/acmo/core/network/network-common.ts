@@ -1,17 +1,14 @@
 import axios, { type AxiosInstance, AxiosError } from 'axios';
 import { AcmoConfig } from '../../../acmo_config';
 import { Logger } from '../helpers/logger';
-import TyradsSdkCore from '../tyrads-sdk-core';
+import TyradsSdkCore, { TyradsFlavors } from '../tyrads-sdk-core';
 import { getData } from '../storage/storage';
-
-const BASE_URL = AcmoConfig.BASE_URL;
 
 class NetworkCommon {
   private static instance: NetworkCommon;
   private axiosInstance: AxiosInstance | null = null;
 
-  private constructor() { }
-
+  private constructor() {}
 
   public static getInstance(): NetworkCommon {
     if (!NetworkCommon.instance) {
@@ -20,15 +17,24 @@ class NetworkCommon {
     return NetworkCommon.instance;
   }
 
+  public reset(): void {
+    this.axiosInstance = null;
+  }
+
   public async init(): Promise<void> {
     if (this.axiosInstance) return;
 
+    const baseURL =
+      TyradsSdkCore.flavor === TyradsFlavors.staging
+        ? AcmoConfig.STAGING_BASE_URL
+        : AcmoConfig.BASE_URL;
+
     this.axiosInstance = axios.create({
-      baseURL: BASE_URL,
+      baseURL,
       timeout: 10000,
       headers: {
         'Content-Type': 'application/json',
-        Accept: 'application/json',
+        'Accept': 'application/json',
       },
     });
 

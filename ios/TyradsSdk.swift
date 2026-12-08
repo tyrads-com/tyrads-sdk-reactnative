@@ -65,11 +65,12 @@ class TyradsSdk: RCTEventEmitter , APNsNotificationListener{
   }
   
   @objc
-  func `init`(_ apiKey: String, secretKey: String, encKey: String? = nil, engagementId: String? = nil, placementId: String? = nil, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+  func `init`(_ apiKey: String, secretKey: String, encKey: String? = nil, engagementId: String? = nil, placementId: String? = nil, environment: String? = nil, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
     NSLog("TyradsModule: init called with apiKey: \(apiKey) and secretKey: \(secretKey)")
+    let flavor: TyradsFlavors = environment == "staging" ? .staging : .production
     Task {
       do{
-        let locale = await Tyrads.instance.configure(apiKey: apiKey, secretKey: secretKey, encKey: encKey, engagementId: engagementId, placementId: placementId)
+        let locale = await Tyrads.instance.configure(apiKey: apiKey, secretKey: secretKey, encKey: encKey, engagementId: engagementId, placementId: placementId, flavors: flavor)
         let result: [String: Any] = [
           "success": true,
           "languageCode": locale

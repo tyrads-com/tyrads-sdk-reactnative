@@ -9,6 +9,7 @@ RCT_EXTERN_METHOD(init:(NSString *)apiKey
                   encKey:(NSString * _Nullable)encKey
                   engagementId:(NSString * _Nullable)engagementId
                   placementId:(NSString * _Nullable)placementId
+                  environment:(NSString * _Nullable)environment
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 // RCT_EXTERN_METHOD(loginUser:(NSString *)userId)

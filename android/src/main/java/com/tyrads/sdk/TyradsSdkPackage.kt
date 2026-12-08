@@ -1,4 +1,4 @@
-package com.tyradssdk
+package com.tyrads.sdk
 
 import com.facebook.react.ReactPackage
 import com.facebook.react.bridge.NativeModule

@@ -1,8 +1,30 @@
-import { StyleSheet, View, TextInput, SafeAreaView, ScrollView, ActivityIndicator, InteractionManager, Alert, TouchableOpacity, Text, KeyboardAvoidingView, Platform, Modal, FlatList } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  TextInput,
+  SafeAreaView,
+  ScrollView,
+  ActivityIndicator,
+  InteractionManager,
+  Alert,
+  TouchableOpacity,
+  Text,
+  KeyboardAvoidingView,
+  Platform,
+  Modal,
+  FlatList,
+} from 'react-native';
 // import Tyrads from '@tyrads.com/tyrads-sdk';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect } from 'react';
-import Tyrads, { PremiumOffersWidget, PremiumOffersWidgetLoading, PremiumWidgetStyles, type TyradsMediaSourceInfo, type TyradsConfig } from '../../src/index';
+import Tyrads, {
+  PremiumOffersWidget,
+  PremiumOffersWidgetLoading,
+  PremiumWidgetStyles,
+  TyradsFlavors,
+  type TyradsMediaSourceInfo,
+  type TyradsConfig,
+} from '../../src/index';
 import Config from 'react-native-config';
 
 export default function App() {
@@ -21,13 +43,17 @@ export default function App() {
   const [isLoading, setLoading] = useState(false);
   const [widgetKey, setWidgetKey] = useState(0);
   const [showInitialPages, setShowInitialPages] = useState(true);
-  const [lastShowInitialPages, setLastShowInitialPages] = useState(showInitialPages);
+  const [lastShowInitialPages, setLastShowInitialPages] =
+    useState(showInitialPages);
   const [lastPlacementId, setLastPlacementId] = useState(placementId);
   const [lastEngagementId, setLastEngagementId] = useState(engagementId);
   const [lastGender, setLastGender] = useState<number | undefined>(undefined);
   const [lastAge, setLastAge] = useState<number | undefined>(undefined);
 
   const [selectedConfig, setSelectedConfig] = useState('belanda1');
+  const [selectedEnvironment, setSelectedEnvironment] = useState<TyradsFlavors>(
+    TyradsFlavors.production
+  );
   const isAndroid = Platform.OS === 'android';
 
   const configOptions = [
@@ -35,6 +61,11 @@ export default function App() {
     { label: 'Belanda 1', value: 'belanda1' },
     { label: 'Belanda 2', value: 'belanda2' },
     { label: 'Belanda 3', value: 'belanda3' },
+  ];
+
+  const environmentOptions: { label: string; value: TyradsFlavors }[] = [
+    { label: 'Production', value: TyradsFlavors.production },
+    { label: 'Staging', value: TyradsFlavors.staging },
   ];
 
   const genderOptions = [
@@ -45,28 +76,39 @@ export default function App() {
 
   const ageOptions = [
     { label: 'Select Age', value: undefined },
-    ...Array.from({ length: 100 - 18 + 1 }, (_, i) => ({ label: `${i + 18}`, value: i + 18 }))
+    ...Array.from({ length: 100 - 18 + 1 }, (_, i) => ({
+      label: `${i + 18}`,
+      value: i + 18,
+    })),
   ];
 
-  const getConfigKeys = async (): Promise<{ apiKey: string; apiSecret: string; encKey: string; }> => {
+  const getConfigKeys = async (): Promise<{
+    apiKey: string;
+    apiSecret: string;
+    encKey: string;
+  }> => {
     const storedConfig = await AsyncStorage.getItem('selectedConfig');
     if (storedConfig) {
       setSelectedConfig(storedConfig);
     }
     const currentConfig = storedConfig || selectedConfig;
     const platformPrefix = isAndroid ? 'ANDROID_' : 'IOS_';
-    const configPrefix = currentConfig === 'tyrreward' ? 'TYRREWARD' : `BELANDA${currentConfig === 'belanda1' ? '1' : currentConfig === 'belanda2' ? '2' : '3'}_TYRADS`;
+    const configPrefix =
+      currentConfig === 'tyrreward'
+        ? 'TYRREWARD'
+        : `BELANDA${currentConfig === 'belanda1' ? '1' : currentConfig === 'belanda2' ? '2' : '3'}`;
+    const envPrefix =
+      selectedEnvironment === TyradsFlavors.staging ? 'STAG' : 'PROD';
 
-    const keyName = `${platformPrefix}${configPrefix}_SDK_KEY`;
-    const secretName = `${platformPrefix}${configPrefix}_SDK_SECRET`;
-    const encName = `${platformPrefix}${configPrefix}_SDK_ENC_KEY`;
-    console.log("Key Name", keyName);
-
+    const keyName = `${platformPrefix}${configPrefix}_${envPrefix}_SDK_KEY`;
+    const secretName = `${platformPrefix}${configPrefix}_${envPrefix}_SDK_SECRET`;
+    const encName = `${platformPrefix}${configPrefix}_${envPrefix}_SDK_ENC_KEY`;
+    console.log('Key Name', keyName);
 
     return {
       apiKey: (Config as any)[keyName] || '',
       apiSecret: (Config as any)[secretName] || '',
-      encKey: (Config as any)[encName] || ''
+      encKey: (Config as any)[encName] || '',
     };
   };
 
@@ -76,7 +118,8 @@ export default function App() {
         setReady(false);
 
         const keys = await getConfigKeys();
-        const storedUserId = await AsyncStorage.getItem('userId') || 'test_rn125';
+        const storedUserId =
+          (await AsyncStorage.getItem('userId')) || 'test_rn125';
         setUserId(storedUserId);
 
         setApiKey(keys.apiKey);
@@ -84,10 +127,22 @@ export default function App() {
         setEncKey(keys.encKey);
 
         if (keys.apiKey && keys.apiSecret) {
-          await Tyrads.init(keys.apiKey, keys.apiSecret, keys.encKey, engagementId, placementId, undefined, { age, gender });
+          await Tyrads.init(
+            keys.apiKey,
+            keys.apiSecret,
+            keys.encKey,
+            engagementId,
+            placementId,
+            undefined,
+            { age, gender },
+            {
+              skipInitialPages: !showInitialPages,
+            } as TyradsConfig,
+            selectedEnvironment
+          );
           await Tyrads.loginUser(storedUserId);
 
-          setWidgetKey(prev => prev + 1);
+          setWidgetKey((prev) => prev + 1);
           setReady(true);
         }
       } catch (error) {
@@ -97,31 +152,43 @@ export default function App() {
 
     const task = InteractionManager.runAfterInteractions(syncAndInit);
     return () => task.cancel();
-  }, [selectedConfig, isAndroid, showInitialPages]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedConfig, isAndroid, showInitialPages, selectedEnvironment]);
 
   const handleButtonClick = async () => {
     setLoading(true);
     try {
       const lastUserId = await AsyncStorage.getItem('userId');
 
-      if (lastUserId !== userId || mediaSource !== ''
-        || lastShowInitialPages !== showInitialPages
-        || placementId !== lastPlacementId
-        || engagementId !== lastEngagementId
-        || gender !== lastGender
-        || age !== lastAge) {
+      if (
+        lastUserId !== userId ||
+        mediaSource !== '' ||
+        lastShowInitialPages !== showInitialPages ||
+        placementId !== lastPlacementId ||
+        engagementId !== lastEngagementId ||
+        gender !== lastGender ||
+        age !== lastAge
+      ) {
         console.log('Credentials or User changed. Re-initializing...');
 
-        await Tyrads.init(apiKey, apiSecret, encKey, engagementId, placementId,
-          mediaSource ? JSON.parse(mediaSource) as TyradsMediaSourceInfo : undefined,
+        await Tyrads.init(
+          apiKey,
+          apiSecret,
+          encKey,
+          engagementId,
+          placementId,
+          mediaSource
+            ? (JSON.parse(mediaSource) as TyradsMediaSourceInfo)
+            : undefined,
           { age, gender },
           {
-            skipInitialPages: !showInitialPages
+            skipInitialPages: !showInitialPages,
           } as TyradsConfig,
+          selectedEnvironment
         );
         await Tyrads.loginUser(userId);
         await AsyncStorage.setItem('userId', userId);
-        setWidgetKey(prev => prev + 1);
+        setWidgetKey((prev) => prev + 1);
         setLastShowInitialPages(showInitialPages);
         setLastPlacementId(placementId);
         setLastEngagementId(engagementId);
@@ -131,7 +198,7 @@ export default function App() {
 
       await Tyrads.showOffers({ launchMode: 2 });
     } catch (err) {
-      Alert.alert("Error", "Failed to show offers");
+      Alert.alert('Error', 'Failed to show offers');
       console.log(err);
     } finally {
       setLoading(false);
@@ -139,9 +206,9 @@ export default function App() {
   };
 
   const onConfigChange = async (value: string) => {
-    setSelectedConfig(value)
+    setSelectedConfig(value);
     await AsyncStorage.setItem('selectedConfig', value);
-  }
+  };
 
   return (
     <SafeAreaView style={{ flex: 1 }}>
@@ -156,36 +223,77 @@ export default function App() {
         >
           <View style={styles.container}>
             {isReady ? (
-              <PremiumOffersWidget key={widgetKey} widgetStyle={PremiumWidgetStyles.list} />
+              <PremiumOffersWidget
+                key={widgetKey}
+                widgetStyle={PremiumWidgetStyles.list}
+              />
             ) : (
-              <PremiumOffersWidgetLoading widgetStyle={PremiumWidgetStyles.list} />
+              <PremiumOffersWidgetLoading
+                widgetStyle={PremiumWidgetStyles.list}
+              />
             )}
-            <View style={{ height: 20 }}></View>
+            <View style={{ height: 20 }} />
             <View style={styles.inputContainer}>
               <Text style={styles.label}>Select Config:</Text>
-              <Dropdown options={configOptions} selectedValue={selectedConfig} onValueChange={onConfigChange} />
+              <Dropdown
+                options={configOptions}
+                selectedValue={selectedConfig}
+                onValueChange={onConfigChange}
+              />
               <Text style={styles.platformInfo}>
-                Platform: {isAndroid ? 'Android' : 'iOS'} | Config: {selectedConfig.toUpperCase()}
+                Platform: {isAndroid ? 'Android' : 'iOS'} | Config:{' '}
+                {selectedConfig.toUpperCase()}
               </Text>
             </View>
-            {Platform.OS === 'android' && <Dropdown
-              options={[
-                { value: true, label: 'Show Initial Pages' },
-                { value: false, label: 'Hide Initial Pages' },
-              ]}
-              selectedValue={showInitialPages}
-              onValueChange={setShowInitialPages}
-            />}
-            <View style={{ height: 8 }}></View>
+            <View style={styles.inputContainer}>
+              <Text style={styles.label}>Select Environment:</Text>
+              <Dropdown
+                options={environmentOptions}
+                selectedValue={selectedEnvironment}
+                onValueChange={setSelectedEnvironment}
+              />
+              <Text style={styles.platformInfo}>
+                API:{' '}
+                {selectedEnvironment.charAt(0).toUpperCase() +
+                  selectedEnvironment.slice(1)}
+              </Text>
+            </View>
+            {Platform.OS === 'android' && (
+              <Dropdown
+                options={[
+                  { value: true, label: 'Show Initial Pages' },
+                  { value: false, label: 'Hide Initial Pages' },
+                ]}
+                selectedValue={showInitialPages}
+                onValueChange={setShowInitialPages}
+              />
+            )}
+            <View style={{ height: 8 }} />
 
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', zIndex: 100, width: '100%', marginBottom: 10 }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                zIndex: 100,
+                width: '100%',
+                marginBottom: 10,
+              }}
+            >
               <View style={{ flex: 1, marginRight: 5 }}>
                 <Text style={styles.label}>Gender:</Text>
-                <Dropdown options={genderOptions} selectedValue={gender} onValueChange={setGender} />
+                <Dropdown
+                  options={genderOptions}
+                  selectedValue={gender}
+                  onValueChange={setGender}
+                />
               </View>
               <View style={{ flex: 1, marginLeft: 5 }}>
                 <Text style={styles.label}>Age:</Text>
-                <Dropdown options={ageOptions} selectedValue={age} onValueChange={setAge} />
+                <Dropdown
+                  options={ageOptions}
+                  selectedValue={age}
+                  onValueChange={setAge}
+                />
               </View>
             </View>
 
@@ -231,20 +339,37 @@ export default function App() {
               value={userId}
               onChangeText={setUserId}
             />
-            <View style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: '#00a5ceff', justifyContent: 'center', borderRadius: 12, }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#00a5ceff',
+                justifyContent: 'center',
+                borderRadius: 12,
+              }}
+            >
               <TouchableOpacity
-                style={{ padding: 10, flexDirection: 'row', alignItems: 'center' }}
+                style={{
+                  padding: 10,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                }}
                 onPress={handleButtonClick}
                 disabled={isLoading}
               >
-                {isLoading ?
-                  <ActivityIndicator size={28} style={{ marginRight: 10 }} color={'#fff'} /> :
-                  null}
-                <Text style={{ fontSize: 16, color: '#fff', fontWeight: '700' }}>
+                {isLoading ? (
+                  <ActivityIndicator
+                    size={28}
+                    style={{ marginRight: 10 }}
+                    color={'#fff'}
+                  />
+                ) : null}
+                <Text
+                  style={{ fontSize: 16, color: '#fff', fontWeight: '700' }}
+                >
                   Show Offers
                 </Text>
               </TouchableOpacity>
-
             </View>
           </View>
         </ScrollView>
@@ -282,7 +407,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     backgroundColor: 'rgba(0,0,0,0.2)',
-    padding: 20
+    padding: 20,
   },
   dropdownList: {
     backgroundColor: '#fff',
@@ -302,8 +427,15 @@ const styles = StyleSheet.create({
   platformInfo: { fontSize: 12, color: '#666', fontStyle: 'italic' },
 });
 
-
-const Dropdown = ({ options, selectedValue, onValueChange }: { options: { value: any, label: string }[], selectedValue: any, onValueChange: (value: any) => void }) => {
+const Dropdown = ({
+  options,
+  selectedValue,
+  onValueChange,
+}: {
+  options: { value: any; label: string }[];
+  selectedValue: any;
+  onValueChange: (value: any) => void;
+}) => {
   const [visible, setVisible] = useState(false);
 
   return (
@@ -313,7 +445,10 @@ const Dropdown = ({ options, selectedValue, onValueChange }: { options: { value:
         onPress={() => setVisible(true)}
       >
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-          <Text style={{ color: 'black' }}>{options.filter((option) => option.value === selectedValue)[0]?.label || "Select an option..."}</Text>
+          <Text style={{ color: 'black' }}>
+            {options.filter((option) => option.value === selectedValue)[0]
+              ?.label || 'Select an option...'}
+          </Text>
           <Text>{!visible ? '\u25bc' : '\u25b2'}</Text>
         </View>
       </TouchableOpacity>

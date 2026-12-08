@@ -102,9 +102,12 @@ const PremiumOffersWidget: React.FC<PremiumWidgetProps> = ({
 
   if (error) {
     return (
-      <View style={styles.errorContainer}>
-        <Text style={styles.errorText}>Error: {error}</Text>
-      </View>
+      <>
+        <PremiumEmptyView
+          colorPremium={premiumColor}
+          onContinue={handleShowOffers}
+        />
+      </>
     );
   }
 
