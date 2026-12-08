@@ -7,8 +7,8 @@ export class AcmoConfig {
     'staging.tyr-sdk-webapp-monorepo-v4.pages.dev';
   public static MAJOR_VERSION = '4';
   public static MINOR_VERSION = '0';
-  public static PATCH_VERSION = '1';
-  public static BUILD_VERSION = '3';
+  public static PATCH_VERSION = '3';
+  public static BUILD_VERSION = '5';
   public static SDK_PLATFORM = 'React Native';
   public static SDK_VERSION = `${this.MAJOR_VERSION}.${this.MINOR_VERSION}.${this.PATCH_VERSION}-${this.BUILD_VERSION}`;
 }
